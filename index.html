@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lyn — Student Mark Record / سجل درجات الطالب</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- html2pdf.js for direct A4 PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <!-- Google Fonts: Inter (English) & Cairo (Arabic) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            lynBlue: '#009FE3',
+            lynBlueDark: '#0077B6',
+            lynGold: '#F3B229',
+            lynSlate: '#334155',
+          },
+          fontFamily: {
+            en: ['Inter', 'system-ui', 'sans-serif'],
+            ar: ['Cairo', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Cairo', system-ui, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-ar {
+      font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+    }
+
+    /* Clean number input appearance */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+
+    /* Ensure date pickers show Western Gregorian digits clearly */
+    input[type="date"] {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom A4 Print Styling */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm 12mm;
+      }
+
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 12px !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+      }
+
+      input,
+      select,
+      textarea {
+        border-color: #cbd5e1 !important;
+        background-color: #ffffff !important;
+        box-shadow: none !important;
+      }
+
+      .badge-print {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen py-4 px-2 sm:py-6 sm:px-4">
+
+  <div class="max-w-4xl mx-auto space-y-4">
+
+    <!-- Top Utility / Action Bar (Hidden on Print) -->
+    <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm">
+      <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
+        <span id="saveIndicator" class="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Auto-save active / الحفظ التلقائي مفعل</span>
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <!-- Reset Button -->
+        <button
+          type="button"
+          id="openResetModalBtn"
+          class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 active:scale-[0.98] transition text-xs sm:text-sm font-semibold cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>Reset / مسح</span>
+        </button>
+
+        <!-- Print / PDF Button -->
+        <button
+          type="button"
+          id="printBtn"
+          class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-sky-200 bg-sky-50 text-lynBlueDark hover:bg-sky-100 active:scale-[0.98] transition text-xs sm:text-sm font-semibold cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span>Print / PDF</span>
+        </button>
+
+        <!-- Export PDF & Send to WhatsApp Button -->
+        <button
+          type="button"
+          id="whatsappExportBtn"
+          class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.98] shadow-md shadow-emerald-200 transition text-xs sm:text-sm font-semibold cursor-pointer"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.52 3.48A11.86 11.86 0 0012.06 0C5.47 0 .11 5.36.11 11.95c0 2.1.55 4.16 1.6 5.97L0 24l6.27-1.64a11.9 11.9 0 005.79 1.48h.01c6.58 0 11.94-5.36 11.94-11.95 0-3.19-1.24-6.19-3.49-8.41zM12.07 21.8h-.01a9.87 9.87 0 01-5.03-1.38l-.36-.21-3.72.97.99-3.62-.23-.37a9.84 9.84 0 01-1.51-5.24c0-5.44 4.43-9.87 9.88-9.87 2.64 0 5.12 1.03 6.98 2.9a9.82 9.82 0 012.89 6.98c0 5.44-4.43 9.84-9.9 9.84zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/>
+          </svg>
+          <span>Export PDF &amp; Send to WhatsApp / تصدير PDF وإرسال عبر واتساب</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main A4 Printable Document Card -->
+    <main id="pdfCaptureArea" class="bg-white rounded-3xl shadow-xl shadow-slate-200/70 border border-slate-200 overflow-hidden print-card">
+
+      <!-- Decorative Top Accent Strip -->
+      <div class="h-2 w-full bg-gradient-to-r from-lynBlue via-lynBlueDark to-lynGold badge-print"></div>
+
+      <!-- School Header with Custom Circular Inline SVG Logo -->
+      <header class="px-5 py-5 sm:px-8 sm:py-6 border-b border-slate-200 bg-gradient-to-b from-sky-50/60 to-white">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6">
+          <!-- Left: School Inline SVG Logo -->
+          <div class="flex items-center gap-4">
+            <div class="w-24 h-24 sm:w-28 sm:h-28 shrink-0">
+              <svg viewBox="0 0 240 240" class="w-full h-full drop-shadow-sm" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Lyn Languages You Need Online School Logo">
+                <!-- Soft white circular base -->
+                <circle cx="120" cy="120" r="106" fill="#ffffff" stroke="#e2e8f0" stroke-width="2" />
+
+                <!-- Outer Concentric Grey Rings -->
+                <circle cx="120" cy="120" r="96" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="145 25 180 30" stroke-linecap="round" />
+                <circle cx="120" cy="120" r="88" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="120 22 140 24 85 18" stroke-linecap="round" />
+
+                <!-- Left Blue & Gold-Orange Arc Segments -->
+                <!-- Top-left Blue Arc -->
+                <path d="M 42 54 A 99 99 0 0 1 118 21" fill="none" stroke="#009FE3" stroke-width="11" stroke-linecap="round" />
+                <!-- Mid-left Gold-Orange Arc -->
+                <path d="M 21 114 A 99 99 0 0 1 36 63" fill="none" stroke="#F3B229" stroke-width="11" stroke-linecap="round" />
+                <!-- Bottom-left Blue Arc -->
+                <path d="M 76 208 A 99 99 0 0 1 22 126" fill="none" stroke="#0077B6" stroke-width="10" stroke-linecap="round" />
+
+                <!-- Main Wordmark: Lyn -->
+                <text x="120" y="118" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="68" fill="#009FE3" letter-spacing="-2">Lyn</text>
+
+                <!-- Subtitle: LANGUAGES YOU NEED -->
+                <text x="120" y="140" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="11.2" fill="#0f172a" letter-spacing="0.8">LANGUAGES YOU NEED</text>
+
+                <!-- Sub-subtitle: ONLINE SCHOOL -->
+                <text x="120" y="155" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="600" font-size="9.5" fill="#475569" letter-spacing="1.6">ONLINE SCHOOL</text>
+
+                <!-- Inquiries Number inside logo -->
+                <text x="120" y="172" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="600" font-size="8.2" fill="#0077B6">Inquiries: +218 92 4 91 92 34</text>
+              </svg>
+            </div>
+
+            <div class="text-center sm:text-left">
+              <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+                Lyn <span class="text-lynBlue">— Languages You Need</span>
+              </h1>
+              <p class="text-xs sm:text-sm font-semibold text-slate-600">
+                Online School · <span class="font-ar">مدرسة إلكترونية</span>
+              </p>
+              <p class="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-lynBlueDark bg-sky-50 border border-sky-200 rounded-full px-2.5 py-0.5 badge-print">
+                <span>Inquiries: +218 92 4 91 92 34</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Right: Document Title Badge -->
+          <div class="text-center sm:text-right border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-200 w-full sm:w-auto">
+            <div class="text-sm sm:text-base font-extrabold uppercase tracking-wider text-lynBlueDark">
+              Student Mark Record
+            </div>
+            <div class="font-ar text-base sm:text-lg font-bold text-slate-800" dir="rtl">
+              سجل درجات الطالب
+            </div>
+            <div class="mt-1 text-[11px] font-medium text-slate-500">
+              Official Bilingual Academic Report
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Interactive Form -->
+      <form id="markRecordForm" class="p-5 sm:p-8 space-y-7" novalidate>
+
+        <!-- ================================================ -->
+        <!-- SECTION A: STUDENT PERSONAL INFORMATION          -->
+        <!-- ================================================ -->
+        <section aria-labelledby="sectionATitle" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-lynBlue/20">
+            <h2 id="sectionATitle" class="flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900">
+              <span class="badge-print inline-flex items-center justify-center w-6 h-6 rounded-lg bg-lynBlue text-white text-xs font-extrabold">A</span>
+              <span>Student Personal Information</span>
+            </h2>
+            <span class="font-ar text-sm sm:text-base font-bold text-lynBlueDark" dir="rtl">
+              البيانات الشخصية للطالب
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- 1. Full Name (English) -->
+            <div class="space-y-1.5">
+              <label for="fullNameEn" class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+                <span>Full Name (English)</span>
+                <span class="font-ar text-slate-500 font-medium" dir="rtl">الاسم الكامل (بالإنجليزية)</span>
+              </label>
+              <input
+                type="text"
+                id="fullNameEn"
+                name="fullNameEn"
+                placeholder="e.g. Ahmed Mohamed Ali"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none transition"
+              />
+            </div>
+
+            <!-- 2. Full Name (Arabic) -->
+            <div class="space-y-1.5">
+              <label for="fullNameAr" class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+                <span>Full Name (Arabic)</span>
+                <span class="font-ar text-slate-500 font-medium" dir="rtl">الاسم الكامل (بالعربية)</span>
+              </label>
+              <input
+                type="text"
+                id="fullNameAr"
+                name="fullNameAr"
+                dir="rtl"
+                placeholder="مثال: أحمد محمد علي"
+                class="font-ar w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none transition"
+              />
+            </div>
+
+            <!-- 2b. WhatsApp Number (Added modification) -->
+            <div class="space-y-1.5 md:col-span-2">
+              <label for="whatsappNumber" class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+                <span class="inline-flex items-center gap-1.5">
+                  <svg class="w-4 h-4 text-emerald-600" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20.52 3.48A11.86 11.86 0 0012.06 0C5.47 0 .11 5.36.11 11.95c0 2.1.55 4.16 1.6 5.97L0 24l6.27-1.64a11.9 11.9 0 005.79 1.48h.01c6.58 0 11.94-5.36 11.94-11.95 0-3.19-1.24-6.19-3.49-8.41zM12.07 21.8h-.01a9.87 9.87 0 01-5.03-1.38l-.36-.21-3.72.97.99-3.62-.23-.37a9.84 9.84 0 01-1.51-5.24c0-5.44 4.43-9.87 9.88-9.87 2.64 0 5.12 1.03 6.98 2.9a9.82 9.82 0 012.89 6.98c0 5.44-4.43 9.84-9.9 9.84zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/>
+                  </svg>
+                  <span>WhatsApp Number</span>
+                </span>
+                <span class="font-ar text-slate-500 font-medium" dir="rtl">رقم الواتساب (مع رمز الدولة)</span>
+              </label>
+              <input
+                type="tel"
+                id="whatsappNumber"
+                name="whatsappNumber"
+                dir="ltr"
+                placeholder="e.g. +218924919234"
+                class="w-full rounded-xl border border-emerald-300 bg-emerald-50/30 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+              />
+              <p id="whatsappWarning" class="hidden text-xs font-medium text-rose-600">
+                Please enter a valid WhatsApp number (with country code) before exporting. / يرجى إدخال رقم واتساب صحيح مع رمز الدولة أولاً.
+              </p>
+            </div>
+
+            <!-- 3. Level -->
+            <div class="space-y-1.5">
+              <label for="level" class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+                <span>Level</span>
+                <span class="font-ar text-slate-500 font-medium" dir="rtl">المستوى</span>
+              </label>
+              <input
+                type="text"
+                id="level"
+                name="level"
+                placeholder="e.g. Intermediate B1 / المستوى المتوسط"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none transition"
+              />
+            </div>
+
+            <!-- 4. Course Syllabus -->
+            <div class="space-y-1.5">
+              <label for="syllabus" class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+                <span>Course Syllabus</span>
+                <span class="font-ar text-slate-500 font-medium" dir="rtl">المنهج الدراسي</span>
+              </label>
+              <input
+                type="text"
+                id="syllabus"
+                name="syllabus"
+                placeholder="e.g. English File / Oxford"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none transition"
+              />
+            </div>
+
+            <!-- 5. Start Date -->
+            <div class="space-y-1.5">
+              <label for="startDate" class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+                <span>Start Date</span>
+                <span class="font-ar text-slate-500 font-medium" dir="rtl">تاريخ البداية</span>
+              </label>
+              <input
+                type="date"
+                id="startDate"
+                name="startDate"
+                lang="en"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none transition"
+              />
+            </div>
+
+            <!-- 6. End Date -->
+            <div class="space-y-1.5">
+              <label for="endDate" class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+                <span>End Date (Auto: 4 Weeks)</span>
+                <span class="font-ar text-slate-500 font-medium" dir="rtl">تاريخ النهاية (تلقائي: 4 أسابيع)</span>
+              </label>
+              <input
+                type="date"
+                id="endDate"
+                name="endDate"
+                lang="en"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none transition"
+              />
+            </div>
+
+            <!-- Compact Collapsible 4-Week Study Cycle Summary & Schedule Grid -->
+            <div class="md:col-span-2 rounded-2xl border border-sky-200 bg-sky-50/60 px-3.5 py-2.5 space-y-2">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-lynBlueDark">
+                  <span class="badge-print inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-sky-200 shadow-sm">
+                    <svg class="w-3.5 h-3.5 text-lynBlue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>4-Week Schedule (20 Active Days, Sat–Wed · Thu &amp; Fri excluded)</span>
+                  </span>
+                  <span class="font-ar text-xs text-slate-600 font-semibold" dir="rtl">
+                    دورة 4 أسابيع (20 يوم دراسة · بدون الخميس والجمعة)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  id="toggleScheduleBtn"
+                  class="no-print self-start sm:self-auto text-xs font-bold text-lynBlueDark hover:text-lynBlue underline underline-offset-2 cursor-pointer"
+                >
+                  Show 4-Week Schedule / عرض الجدول
+                </button>
+              </div>
+
+              <!-- Collapsible 4-Week Grid (Hidden by default to keep original preview clean) -->
+              <div id="scheduleGridContainer" class="hidden pt-2 border-t border-sky-200/80">
+                <div id="scheduleGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                  <p class="text-slate-500 col-span-full">Select a Start Date to view the 4-week (Sat–Wed) active study schedule. / اختر تاريخ البداية لعرض جدول الأسابيع الأربعة (السبت - الأربعاء).</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 7. Type of Examination -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+                <span>Type of Examination</span>
+                <span class="font-ar text-slate-500 font-medium" dir="rtl">نوع الاختبار</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <label class="relative flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer hover:bg-sky-50/60 has-[:checked]:border-lynBlue has-[:checked]:bg-sky-50 has-[:checked]:text-lynBlueDark transition">
+                  <input type="radio" name="examType" value="Final Exam" checked class="accent-lynBlue w-4 h-4" />
+                  <span class="text-center leading-tight">
+                    <span class="block">Final Exam</span>
+                    <span class="font-ar block text-[11px] font-medium">اختبار نهائي</span>
+                  </span>
+                </label>
+                <label class="relative flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer hover:bg-sky-50/60 has-[:checked]:border-lynBlue has-[:checked]:bg-sky-50 has-[:checked]:text-lynBlueDark transition">
+                  <input type="radio" name="examType" value="Sequential Exam" class="accent-lynBlue w-4 h-4" />
+                  <span class="text-center leading-tight">
+                    <span class="block">Sequential Exam</span>
+                    <span class="font-ar block text-[11px] font-medium">اختبار مرحلي</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <!-- 8. Exam Date -->
+            <div class="space-y-1.5">
+              <label for="examDate" class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+                <span>Exam Date</span>
+                <span class="font-ar text-slate-500 font-medium" dir="rtl">تاريخ الاختبار</span>
+              </label>
+              <input
+                type="date"
+                id="examDate"
+                name="examDate"
+                lang="en"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none transition"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================ -->
+        <!-- SECTION B: MARK RECORD                           -->
+        <!-- ================================================ -->
+        <section aria-labelledby="sectionBTitle" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-lynBlue/20">
+            <h2 id="sectionBTitle" class="flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900">
+              <span class="badge-print inline-flex items-center justify-center w-6 h-6 rounded-lg bg-lynBlue text-white text-xs font-extrabold">B</span>
+              <span>Mark Record (8 Questions)</span>
+            </h2>
+            <span class="font-ar text-sm sm:text-base font-bold text-lynBlueDark" dir="rtl">
+              سجل الدرجات (8 أسئلة)
+            </span>
+          </div>
+
+          <!-- Exam Total Mark (Manual Variable Input) -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3">
+            <div>
+              <div class="text-xs sm:text-sm font-bold text-slate-800">
+                Exam Total Mark <span class="text-slate-500 font-medium">(Variable / Entered Manually)</span>
+              </div>
+              <div class="font-ar text-xs text-slate-600 font-medium" dir="rtl">
+                الدرجة الكلية للاختبار (متغيرة / تُدخل يدوياً)
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                type="number"
+                id="examTotalMark"
+                name="examTotalMark"
+                min="0"
+                step="any"
+                value="100"
+                placeholder="100"
+                class="w-28 rounded-xl border border-slate-300 bg-white px-3 py-2 text-center text-base font-extrabold text-lynBlueDark focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none tabular-nums"
+              />
+              <span class="text-xs font-bold text-slate-500">pts</span>
+            </div>
+          </div>
+
+          <!-- 8 Questions Table -->
+          <div class="overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100/90 text-slate-700 text-xs font-bold border-b border-slate-200">
+                  <th class="py-3 px-3 sm:px-4 w-28 sm:w-36">
+                    <span>Question</span>
+                    <span class="font-ar block text-[11px] font-semibold text-slate-500" dir="rtl">السؤال</span>
+                  </th>
+                  <th class="py-3 px-3 sm:px-4 w-32 sm:w-40 text-center">
+                    <span>Mark Obtained</span>
+                    <span class="font-ar block text-[11px] font-semibold text-slate-500" dir="rtl">الدرجة المحصلة</span>
+                  </th>
+                  <th class="py-3 px-3 sm:px-4">
+                    <span>Max Mark / Teacher Note (Optional)</span>
+                    <span class="font-ar block text-[11px] font-semibold text-slate-500" dir="rtl">الدرجة العظمى / ملاحظة المعلم (اختياري)</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="questionsTableBody" class="divide-y divide-slate-200 text-sm">
+                <!-- Rows Q1–Q8 populated dynamically via JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Live Calculation Summary Panel -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <!-- Total Obtained -->
+            <div class="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-center badge-print">
+              <div class="text-xs font-semibold text-slate-600">
+                Total Score / <span class="font-ar">المجموع</span>
+              </div>
+              <div class="mt-1 text-2xl sm:text-3xl font-extrabold text-lynBlueDark tabular-nums">
+                <span id="obtainedTotalDisplay">0</span>
+                <span class="text-base font-semibold text-slate-400"> / </span>
+                <span id="examTotalDisplay" class="text-lg font-bold text-slate-600">100</span>
+              </div>
+            </div>
+
+            <!-- Percentage -->
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center badge-print">
+              <div class="text-xs font-semibold text-slate-600">
+                Percentage / <span class="font-ar">النسبة المئوية</span>
+              </div>
+              <div id="percentageDisplay" class="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
+                0%
+              </div>
+            </div>
+
+            <!-- Grade Evaluation -->
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 flex flex-col items-center justify-center text-center badge-print">
+              <div class="text-xs font-semibold text-slate-600 mb-1.5">
+                Evaluation / <span class="font-ar">التقدير</span>
+              </div>
+              <span id="gradeBadge" class="inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold bg-slate-200 text-slate-700">
+                Pending / بانتظار الإدخال
+              </span>
+            </div>
+          </div>
+
+          <!-- Over-limit warning -->
+          <p id="overTotalWarning" class="hidden text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2">
+            Note: The sum of entered marks exceeds the Exam Total Mark. / تنبيه: مجموع الدرجات المدخلة يتجاوز الدرجة الكلية للاختبار.
+          </p>
+        </section>
+
+        <!-- ================================================ -->
+        <!-- FOOTER: SIGNATURES & STAMP                       -->
+        <!-- ================================================ -->
+        <footer class="pt-6 border-t border-slate-200">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center text-xs sm:text-sm">
+            <div class="space-y-8">
+              <div class="font-bold text-slate-700">
+                Teacher Signature
+                <span class="font-ar block text-xs font-medium text-slate-500">توقيع المعلم</span>
+              </div>
+              <div class="border-b border-dashed border-slate-400 mx-4"></div>
+            </div>
+
+            <div class="space-y-8">
+              <div class="font-bold text-slate-700">
+                Academic Supervisor
+                <span class="font-ar block text-xs font-medium text-slate-500">المشرف الأكاديمي</span>
+              </div>
+              <div class="border-b border-dashed border-slate-400 mx-4"></div>
+            </div>
+
+            <div class="space-y-8">
+              <div class="font-bold text-slate-700">
+                Official Stamp
+                <span class="font-ar block text-xs font-medium text-slate-500">الختم الرسمي</span>
+              </div>
+              <div class="h-10 w-24 mx-auto rounded-full border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400">
+                Stamp / الختم
+              </div>
+            </div>
+          </div>
+          <p class="mt-6 text-center text-[11px] text-slate-400">
+            Lyn — Languages You Need | Online School · Inquiries: +218 92 4 91 92 34
+          </p>
+        </footer>
+      </form>
+    </main>
+  </div>
+
+  <!-- ===================================== -->
+  <!-- TOAST NOTIFICATION (WhatsApp Export)  -->
+  <!-- ===================================== -->
+  <div id="toastNotification" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%] sm:w-auto items-center gap-3 rounded-2xl bg-slate-900 text-white px-4 py-3 shadow-2xl border border-slate-700 text-xs sm:text-sm">
+    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toastMessage" class="flex-1 leading-snug"></span>
+  </div>
+
+  <!-- ===================================== -->
+  <!-- CUSTOM RESET CONFIRMATION MODAL       -->
+  <!-- ===================================== -->
+  <div id="resetModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="resetModalTitle" class="text-base font-bold text-slate-900">Clear Form?</h3>
+          <p class="font-ar text-sm font-semibold text-slate-600" dir="rtl">هل تريد مسح جميع البيانات؟</p>
+        </div>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        This will erase all entered student details and marks from the form and local storage.
+        <span class="font-ar block mt-1 text-slate-500" dir="rtl">سيؤدي هذا إلى مسح جميع بيانات الطالب والدرجات المحفوظة محلياً.</span>
+      </p>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          type="button"
+          id="cancelResetBtn"
+          class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold cursor-pointer"
+        >
+          Cancel / إلغاء
+        </button>
+        <button
+          type="button"
+          id="confirmResetBtn"
+          class="px-4 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs sm:text-sm font-semibold shadow-sm cursor-pointer"
+        >
+          Yes, Reset / نعم، مسح
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================== -->
+  <!-- APPLICATION LOGIC (VANILLA JS)        -->
+  <!-- ===================================== -->
+  <script>
+    (function () {
+      const STORAGE_KEY = 'lyn_student_mark_record_v2';
+      const TOTAL_QUESTIONS = 8;
+
+      const questionsTableBody = document.getElementById('questionsTableBody');
+      const examTotalInput = document.getElementById('examTotalMark');
+      const obtainedTotalDisplay = document.getElementById('obtainedTotalDisplay');
+      const examTotalDisplay = document.getElementById('examTotalDisplay');
+      const percentageDisplay = document.getElementById('percentageDisplay');
+      const gradeBadge = document.getElementById('gradeBadge');
+      const overTotalWarning = document.getElementById('overTotalWarning');
+      const saveIndicator = document.getElementById('saveIndicator');
+
+      const resetModal = document.getElementById('resetModal');
+      const openResetModalBtn = document.getElementById('openResetModalBtn');
+      const cancelResetBtn = document.getElementById('cancelResetBtn');
+      const confirmResetBtn = document.getElementById('confirmResetBtn');
+      const printBtn = document.getElementById('printBtn');
+
+      const whatsappExportBtn = document.getElementById('whatsappExportBtn');
+      const whatsappNumberInput = document.getElementById('whatsappNumber');
+      const whatsappWarning = document.getElementById('whatsappWarning');
+
+      const startDateInput = document.getElementById('startDate');
+      const endDateInput = document.getElementById('endDate');
+      const toggleScheduleBtn = document.getElementById('toggleScheduleBtn');
+      const scheduleGridContainer = document.getElementById('scheduleGridContainer');
+      const scheduleGrid = document.getElementById('scheduleGrid');
+
+      const toastNotification = document.getElementById('toastNotification');
+      const toastMessage = document.getElementById('toastMessage');
+
+      let toastTimer = null;
+      function showToast(msg, duration = 5500) {
+        toastMessage.textContent = msg;
+        toastNotification.classList.remove('hidden');
+        toastNotification.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastNotification.classList.add('hidden');
+          toastNotification.classList.remove('flex');
+        }, duration);
+      }
+
+      // Format JS Date object to YYYY-MM-DD (local time, Western digits)
+      function toDateStr(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      // Calculate 20 active study days starting from startStr (excluding Thu=4 and Fri=5)
+      function getFourWeekStudyDays(startStr) {
+        if (!startStr) return [];
+        const [y, m, d] = startStr.split('-').map(Number);
+        const current = new Date(y, m - 1, d);
+        const activeDays = [];
+        while (activeDays.length < 20) {
+          const dow = current.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+          if (dow !== 4 && dow !== 5) {
+            activeDays.push(new Date(current));
+          }
+          current.setDate(current.getDate() + 1);
+        }
+        return activeDays;
+      }
+
+      // Render the 4-week (Sat–Wed) schedule grid inside the collapsible section
+      function renderScheduleGrid(startStr) {
+        const days = getFourWeekStudyDays(startStr);
+        if (days.length === 0) {
+          scheduleGrid.innerHTML = `<p class="text-slate-500 col-span-full">Select a Start Date to view the 4-week (Sat–Wed) active study schedule. / اختر تاريخ البداية لعرض جدول الأسابيع الأربعة (السبت - الأربعاء).</p>`;
+          return;
+        }
+        const dayNamesEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const dayNamesAr = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+        let html = '';
+        for (let w = 0; w < 4; w++) {
+          const slice = days.slice(w * 5, (w + 1) * 5);
+          html += `
+            <div class="rounded-xl bg-white border border-sky-200 p-2.5 shadow-sm">
+              <div class="flex items-center justify-between font-bold text-lynBlueDark mb-1.5 pb-1 border-b border-slate-100">
+                <span>Week ${w + 1}</span>
+                <span class="font-ar">الأسبوع ${w + 1}</span>
+              </div>
+              <ul class="space-y-1 text-[11px] text-slate-700">
+                ${slice.map((dt) => `
+                  <li class="flex items-center justify-between tabular-nums">
+                    <span>${dayNamesEn[dt.getDay()]} · ${toDateStr(dt)}</span>
+                    <span class="font-ar text-slate-500">${dayNamesAr[dt.getDay()]}</span>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+          `;
+        }
+        scheduleGrid.innerHTML = html;
+      }
+
+      // Automatically set End Date to the 20th active study day (excluding Thu & Fri)
+      function updateEndDateFromStart() {
+        const startStr = startDateInput.value;
+        if (!startStr) {
+          renderScheduleGrid('');
+          return;
+        }
+        const days = getFourWeekStudyDays(startStr);
+        if (days.length === 20) {
+          endDateInput.value = toDateStr(days[19]);
+        }
+        renderScheduleGrid(startStr);
+      }
+
+      // 1. Dynamically build the 8 Question rows
+      function renderQuestionRows() {
+        const rows = [];
+        for (let i = 1; i <= TOTAL_QUESTIONS; i++) {
+          rows.push(`
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="py-2.5 px-3 sm:px-4 font-semibold text-slate-800 whitespace-nowrap">
+                <div class="flex items-center justify-between gap-2">
+                  <span>Q${i}</span>
+                  <span class="font-ar text-xs font-medium text-slate-500">السؤال ${i}</span>
+                </div>
+              </td>
+              <td class="py-2 px-3 sm:px-4">
+                <input
+                  type="number"
+                  id="qMark_${i}"
+                  data-question="${i}"
+                  min="0"
+                  step="any"
+                  placeholder="0"
+                  class="q-mark-input w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-center text-sm font-bold text-slate-900 focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none tabular-nums"
+                />
+              </td>
+              <td class="py-2 px-3 sm:px-4">
+                <input
+                  type="text"
+                  id="qNote_${i}"
+                  placeholder="Optional max mark or note / ملاحظة اختيارية"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 focus:bg-white focus:border-lynBlue focus:ring-2 focus:ring-lynBlue/20 outline-none"
+                />
+              </td>
+            </tr>
+          `);
+        }
+        questionsTableBody.innerHTML = rows.join('');
+      }
+
+      // Helper: Format numbers neatly (avoid long floating point artifacts)
+      function formatNumber(num) {
+        if (!Number.isFinite(num)) return '0';
+        return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
+      }
+
+      // 2. Live Calculation of Sum, Percentage, and Grade
+      function calculateTotals() {
+        const markInputs = document.querySelectorAll('.q-mark-input');
+        let sum = 0;
+        let hasAnyMark = false;
+
+        markInputs.forEach((input) => {
+          const val = parseFloat(input.value);
+          if (!Number.isNaN(val) && val >= 0) {
+            sum += val;
+            hasAnyMark = true;
+          }
+        });
+
+        const totalPossible = parseFloat(examTotalInput.value);
+        const validTotal = !Number.isNaN(totalPossible) && totalPossible > 0 ? totalPossible : 0;
+
+        obtainedTotalDisplay.textContent = formatNumber(sum);
+        examTotalDisplay.textContent = formatNumber(validTotal);
+
+        if (validTotal > 0 && sum > validTotal) {
+          overTotalWarning.classList.remove('hidden');
+        } else {
+          overTotalWarning.classList.add('hidden');
+        }
+
+        const pct = validTotal > 0 ? (sum / validTotal) * 100 : 0;
+        percentageDisplay.textContent = `${formatNumber(pct)}%`;
+
+        // Update Grade Badge
+        if (!hasAnyMark || validTotal === 0) {
+          gradeBadge.textContent = 'Pending / بانتظار الإدخال';
+          gradeBadge.className = 'inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold bg-slate-200 text-slate-700';
+        } else if (pct >= 90) {
+          gradeBadge.textContent = 'Excellent / ممتاز';
+          gradeBadge.className = 'inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+        } else if (pct >= 80) {
+          gradeBadge.textContent = 'Very Good / جيد جداً';
+          gradeBadge.className = 'inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold bg-sky-100 text-lynBlueDark border border-sky-200';
+        } else if (pct >= 70) {
+          gradeBadge.textContent = 'Good / جيد';
+          gradeBadge.className = 'inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold bg-indigo-100 text-indigo-800 border border-indigo-200';
+        } else if (pct >= 50) {
+          gradeBadge.textContent = 'Pass / مقبول';
+          gradeBadge.className = 'inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold bg-amber-100 text-amber-800 border border-amber-200';
+        } else {
+          gradeBadge.textContent = 'Needs Improvement / يحتاج تحسين';
+          gradeBadge.className = 'inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold bg-rose-100 text-rose-800 border border-rose-200';
+        }
+      }
+
+      // 3. Serialize & Save to localStorage
+      function getFormData() {
+        const selectedExamType = document.querySelector('input[name="examType"]:checked');
+        const marks = {};
+        const notes = {};
+        for (let i = 1; i <= TOTAL_QUESTIONS; i++) {
+          marks[i] = document.getElementById(`qMark_${i}`).value;
+          notes[i] = document.getElementById(`qNote_${i}`).value;
+        }
+        return {
+          fullNameEn: document.getElementById('fullNameEn').value,
+          fullNameAr: document.getElementById('fullNameAr').value,
+          whatsappNumber: whatsappNumberInput.value,
+          level: document.getElementById('level').value,
+          syllabus: document.getElementById('syllabus').value,
+          startDate: startDateInput.value,
+          endDate: endDateInput.value,
+          examType: selectedExamType ? selectedExamType.value : 'Final Exam',
+          examDate: document.getElementById('examDate').value,
+          examTotalMark: examTotalInput.value,
+          marks,
+          notes,
+        };
+      }
+
+      function saveDraft() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(getFormData()));
+          saveIndicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Saved locally / تم الحفظ محلياً</span>`;
+        } catch (err) {
+          console.warn('Could not save draft to localStorage:', err);
+        }
+      }
+
+      function loadDraft() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+
+          if (data.fullNameEn) document.getElementById('fullNameEn').value = data.fullNameEn;
+          if (data.fullNameAr) document.getElementById('fullNameAr').value = data.fullNameAr;
+          if (data.whatsappNumber) whatsappNumberInput.value = data.whatsappNumber;
+          if (data.level) document.getElementById('level').value = data.level;
+          if (data.syllabus) document.getElementById('syllabus').value = data.syllabus;
+          if (data.startDate) startDateInput.value = data.startDate;
+          if (data.endDate) endDateInput.value = data.endDate;
+          if (data.examDate) document.getElementById('examDate').value = data.examDate;
+          if (data.examTotalMark !== undefined) examTotalInput.value = data.examTotalMark;
+
+          if (data.examType) {
+            const radio = document.querySelector(`input[name="examType"][value="${data.examType}"]`);
+            if (radio) radio.checked = true;
+          }
+
+          if (data.marks) {
+            for (let i = 1; i <= TOTAL_QUESTIONS; i++) {
+              if (data.marks[i] !== undefined) {
+                document.getElementById(`qMark_${i}`).value = data.marks[i];
+              }
+            }
+          }
+
+          if (data.notes) {
+            for (let i = 1; i <= TOTAL_QUESTIONS; i++) {
+              if (data.notes[i] !== undefined) {
+                document.getElementById(`qNote_${i}`).value = data.notes[i];
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('Could not load draft from localStorage:', err);
+        }
+      }
+
+      // 4. Custom Reset Modal
+      function openResetModal() {
+        resetModal.classList.remove('hidden');
+        resetModal.classList.add('flex');
+      }
+
+      function closeResetModal() {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+      }
+
+      function resetAllData() {
+        document.getElementById('markRecordForm').reset();
+        examTotalInput.value = '100';
+        whatsappWarning.classList.add('hidden');
+        renderScheduleGrid('');
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (err) {
+          console.warn('Could not clear localStorage:', err);
+        }
+        calculateTotals();
+        closeResetModal();
+        saveIndicator.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span><span>Form cleared / تم مسح النموذج</span>`;
+      }
+
+      // 5. Export PDF & Send to WhatsApp
+      async function exportPdfAndSendWhatsApp() {
+        const rawPhone = whatsappNumberInput.value.trim();
+        const sanitizedPhone = rawPhone.replace(/\D/g, '');
+        if (!sanitizedPhone || sanitizedPhone.length < 7) {
+          whatsappWarning.classList.remove('hidden');
+          whatsappNumberInput.focus();
+          whatsappNumberInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        whatsappWarning.classList.add('hidden');
+
+        const studentEn = document.getElementById('fullNameEn').value.trim() || 'Student';
+        const studentAr = document.getElementById('fullNameAr').value.trim();
+        const level = document.getElementById('level').value.trim() || '-';
+        const startStr = startDateInput.value || '-';
+        const endStr = endDateInput.value || '-';
+        const examTypeEl = document.querySelector('input[name="examType"]:checked');
+        const examType = examTypeEl ? examTypeEl.value : 'Final Exam';
+        const examDate = document.getElementById('examDate').value || '-';
+        const obtained = obtainedTotalDisplay.textContent;
+        const total = examTotalDisplay.textContent;
+        const pct = percentageDisplay.textContent;
+        const grade = gradeBadge.textContent;
+
+        const safeName = studentEn.replace(/[^a-zA-Z0-9_-]+/g, '_');
+        const fileName = `Lyn_MarkRecord_${safeName}_${examDate !== '-' ? examDate : toDateStr(new Date())}.pdf`;
+
+        const summaryText = [
+          `*LYN — Languages You Need | Online School*`,
+          `*Student Mark Record / سجل درجات الطالب*`,
+          `——————————————`,
+          `Student / الطالب: ${studentEn}${studentAr ? ' — ' + studentAr : ''}`,
+          `Level / المستوى: ${level}`,
+          `4-Week Cycle (Sat–Wed) / الدورة (4 أسابيع): ${startStr} → ${endStr}`,
+          `Exam / الامتحان: ${examType} (${examDate})`,
+          `Score / الدرجة: ${obtained} / ${total} (${pct})`,
+          `Grade / التقدير: ${grade}`,
+          `——————————————`,
+          `Please find the exported PDF mark record attached. / مرفق سجل الدرجات بصيغة PDF.`
+        ].join('\n');
+
+        const captureEl = document.getElementById('pdfCaptureArea');
+        const originalBtnHtml = whatsappExportBtn.innerHTML;
+        whatsappExportBtn.disabled = true;
+        whatsappExportBtn.innerHTML = `<span>Generating PDF... / جاري إنشاء PDF</span>`;
+
+        try {
+          if (typeof html2pdf !== 'undefined') {
+            const opt = {
+              margin: [8, 8, 8, 8],
+              filename: fileName,
+              image: { type: 'jpeg', quality: 0.96 },
+              html2canvas: { scale: 2, useCORS: true, logging: false },
+              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            };
+
+            const pdfBlob = await html2pdf().set(opt).from(captureEl).outputPdf('blob');
+            const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+            // Try native Web Share API with file (mobile/supported browsers)
+            if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+              await navigator.share({
+                files: [pdfFile],
+                title: 'Lyn Student Mark Record',
+                text: summaryText,
+              });
+              showToast('Shared PDF via device menu! / تمت مشاركة ملف PDF بنجاح.');
+            } else {
+              // Fallback: download PDF automatically and open WhatsApp Web/App
+              await html2pdf().set(opt).from(captureEl).save();
+              const waUrl = `https://wa.me/${sanitizedPhone}?text=${encodeURIComponent(summaryText)}`;
+              window.open(waUrl, '_blank', 'noopener,noreferrer');
+              showToast(`PDF downloaded (${fileName}). Attach it in the opened WhatsApp chat! / تم تنزيل ملف PDF، يرجى إرفاقه في محادثة الواتساب.`, 7000);
+            }
+          } else {
+            const waUrl = `https://wa.me/${sanitizedPhone}?text=${encodeURIComponent(summaryText)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            showToast('Opened WhatsApp with summary. Use Print / PDF to attach the file.', 6000);
+          }
+        } catch (err) {
+          console.warn('PDF export or share failed:', err);
+          const waUrl = `https://wa.me/${sanitizedPhone}?text=${encodeURIComponent(summaryText)}`;
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+          showToast('Opened WhatsApp chat with summary. Use Print / PDF if download was blocked.', 6000);
+        } finally {
+          whatsappExportBtn.disabled = false;
+          whatsappExportBtn.innerHTML = originalBtnHtml;
+        }
+      }
+
+      // Initialize App
+      renderQuestionRows();
+      loadDraft();
+      renderScheduleGrid(startDateInput.value);
+      calculateTotals();
+
+      // Attach listeners for live calculation & auto-save
+      document.getElementById('markRecordForm').addEventListener('input', (e) => {
+        if (e.target === whatsappNumberInput) whatsappWarning.classList.add('hidden');
+        calculateTotals();
+        saveDraft();
+      });
+
+      document.getElementById('markRecordForm').addEventListener('change', (e) => {
+        if (e.target === startDateInput) {
+          updateEndDateFromStart();
+        }
+        calculateTotals();
+        saveDraft();
+      });
+
+      toggleScheduleBtn.addEventListener('click', () => {
+        const isHidden = scheduleGridContainer.classList.toggle('hidden');
+        toggleScheduleBtn.textContent = isHidden
+          ? 'Show 4-Week Schedule / عرض الجدول'
+          : 'Hide 4-Week Schedule / إخفاء الجدول';
+      });
+
+      // Modal, Print & WhatsApp Export buttons
+      openResetModalBtn.addEventListener('click', openResetModal);
+      cancelResetBtn.addEventListener('click', closeResetModal);
+      confirmResetBtn.addEventListener('click', resetAllData);
+      resetModal.addEventListener('click', (e) => {
+        if (e.target === resetModal) closeResetModal();
+      });
+
+      printBtn.addEventListener('click', () => {
+        window.print();
+      });
+
+      whatsappExportBtn.addEventListener('click', exportPdfAndSendWhatsApp);
+    })();
+  </script>
+</body>
+</html>
